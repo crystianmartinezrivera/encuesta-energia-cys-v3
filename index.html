@@ -12752,7 +12752,7 @@ async function guardarEncuestaSupabase(estatusEncuesta="en_progreso"){
 
       alert(
         "No fue posible guardar la información en la base de datos. " +
-        "Los cambios permanecen únicamente en esta pestaña hasta que se confirme el guardado en Supabase."
+        "Los cambios permanecen únicamente en esta pestaña hasta que se confirme el guardado en Supabase.\n\nDetalle: " + (error?.message || "Error desconocido.")
       );
     }
   });
@@ -24943,11 +24943,21 @@ function v3Snapshot(){
  const fields={};document.querySelectorAll('.survey-view input,.survey-view select,.survey-view textarea').forEach(e=>{if(e.type==='password'||e.type==='file')return;const k=e.id|| (e.name?e.name+'::'+e.value:null);if(k)fields[k]={value:e.value,checked:e.checked};});
  return {fields,datos:recolectarDatos(),areas:areasEstablecimiento,energeticos:energeticosEstablecimiento,generacion:sistemasGeneracion,plantas:plantasEmergencia,facturas:facturasEnergia,usos:guardarUsosFinalesCanonico(),practicas:obtenerDatosPracticas(),vista:state.vista};
 }
+// Supabase exige un arreglo JSON para variaciones_operacion.
+// El estado del formulario, en cambio, agrupa los turnos por tipo de día.
+// No se deben enviar los turnos sugeridos por defecto si se respondió "No".
+function v3VariacionesOperacion(d){
+ if(d.turnosRespuesta!=='si')return [];
+ const grupos=d.turnos||{};
+ return Object.entries(grupos).filter(([,turnos])=>Array.isArray(turnos)&&turnos.length>0)
+   .map(([periodo,turnos])=>({periodo,turnos:turnos.map(t=>({de:t.de,a:t.a}))}));
+}
+
 // Traducción de nombres de la V2 a columnas reales de la V3. Los atributos
 // técnicos no homologados permanecen íntegros en JSON; no se inventan unidades.
 function v3Rows(s){
  const d=s.datos, f=id=>s.fields[id]?.value??v3Val(id), n=v3Num,t=v3Text;
- const r={establecimientos:[{nombre_establecimiento:t(d.nombreEstablecimiento),actividad_economica:t(d.giroNombre),actividad_otra:t(d.otroGiro),entidad_federativa:t(d.estado),municipio_alcaldia:t(d.municipio),codigo_postal:t(d.cp),personal_ocupado:n(d.empleadosTotal),horas_dia:n(d.horasOperacion),presenta_variaciones:v3Bool(d.variaEmpleados),variaciones_operacion:d.turnos||[],indicadores_actividad:Object.entries(d).filter(([k,v])=>/comensales|habitaciones|huespedes|camas|pacientes|alumnos|ocupacionCamas/i.test(k)&&v!=='').map(([indicador,valor])=>({indicador,valor:n(valor)})),cargo_informante:t(f('cargoContacto'))}],caracteristicas_fisicas:[{tipo_inmueble:t(f('tipoEdificacion')==='otro'?f('tipoEdificacionOtro'):f('tipoEdificacion')),anio_construccion:n(d.anioConstruccion),numero_niveles:n(f('numeroNiveles')),superficie_total_m2:n(f('superficieTotal')),superficie_util_m2:n(f('v3superficieUtil')),superficie_acondicionada_m2:n(f('superficieClimatizada')),aislamiento_termico:t(valorRadio('aislamiento')),tipo_acristalamiento:t(f('tipoVentanas')),tiene_generacion_propia:v3Bool(valorRadio('generacionPropia')),tiene_respaldo:v3Bool(valorRadio('plantaEmergencia'))}],areas:[],energeticos:[],consumos:[],generacion_propia:[],equipos:[],horarios_operacion:[],practicas_eficiencia:[]};
+ const r={establecimientos:[{nombre_establecimiento:t(d.nombreEstablecimiento),actividad_economica:t(d.giroNombre),actividad_otra:t(d.otroGiro),entidad_federativa:t(d.estado),municipio_alcaldia:t(d.municipio),codigo_postal:t(d.cp),personal_ocupado:n(d.empleadosTotal),horas_dia:n(d.horasOperacion),presenta_variaciones:v3Bool(d.variaEmpleados),variaciones_operacion:v3VariacionesOperacion(d),indicadores_actividad:Object.entries(d).filter(([k,v])=>/comensales|habitaciones|huespedes|camas|pacientes|alumnos|ocupacionCamas/i.test(k)&&v!=='').map(([indicador,valor])=>({indicador,valor:n(valor)})),cargo_informante:t(f('cargoContacto'))}],caracteristicas_fisicas:[{tipo_inmueble:t(f('tipoEdificacion')==='otro'?f('tipoEdificacionOtro'):f('tipoEdificacion')),anio_construccion:n(d.anioConstruccion),numero_niveles:n(f('numeroNiveles')),superficie_total_m2:n(f('superficieTotal')),superficie_util_m2:n(f('v3superficieUtil')),superficie_acondicionada_m2:n(f('superficieClimatizada')),aislamiento_termico:t(valorRadio('aislamiento')),tipo_acristalamiento:t(f('tipoVentanas')),tiene_generacion_propia:v3Bool(valorRadio('generacionPropia')),tiene_respaldo:v3Bool(valorRadio('plantaEmergencia'))}],areas:[],energeticos:[],consumos:[],generacion_propia:[],equipos:[],horarios_operacion:[],practicas_eficiencia:[]};
  const em=new Map();for(const e of s.energeticos){const id=v3UUID();em.set(e.codigo,id);r.energeticos.push({id,tipo_energetico:e.codigo.startsWith('otro')?'otro':(['glp_tanque','glp_cilindro'].includes(e.codigo)?'gas_lp':t(e.codigo)),nombre_energetico:t(e.nombre)||t(e.codigo)});}
  for(const a of s.areas)r.areas.push({nombre_area:t(a.nombre)||t(a.tipo),tipo_area:t(a.tipo),superficie_m2:n(a.superficieM2)});
  for(const a of s.facturas){if(!em.has(a.codigo))throw Error('Factura sin energético declarado: '+a.codigo);r.consumos.push({energetico_id:em.get(a.codigo),identificador_suministro:t(a.servicio_electrico),periodo_inicio:t(a.fecha_inicio),periodo_fin:t(a.fecha_fin),cantidad_consumo:n(a.consumo),unidad_consumo:t(a.unidad),importe_total:n(a.costo),tarifa:t(a.tarifa),demanda_contratada_kw:n(a.potencia_contratada),demanda_maxima_kw:n(a.demanda),factor_potencia_pct:n(a.factor_potencia)});}
