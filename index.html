@@ -17,7 +17,7 @@
       --verde:#13824b;
       --verde-claro:#edf7f1;
       --fondo:#f5f8fb;
-      --gris:#60708
+      --gris:#607080;
       --borde:#dce5ed;
       --blanco:#ffffff;
       --rojo:#d64545;
@@ -9717,7 +9717,50 @@
   </div>
 </div>
 
-<div id="v3gate" class="modal-backdrop" style="z-index:20000"><div class="modal"><h3 style="color:var(--azul)">Encuesta energética V3 · Acceso</h3><p class="privacy-note">Inicie sesión para recuperar su encuesta desde cualquier computadora.</p><div class="grid-2"><label>Correo<input id="v3email" type="email" autocomplete="username"></label><label>Contraseña<input id="v3password" type="password" autocomplete="current-password" minlength="12"></label></div><div class="modal-actions"><button class="secondary" onclick="v3Auth('registro')">Registrarme</button><button class="primary" onclick="v3Auth('login')">Ingresar</button></div><button class="secondary" onclick="v3Auth('recuperar')">Recuperar contraseña</button><div id="v3panel" class="hidden form-block" style="margin-top:20px"><label>Encuestas guardadas<select id="v3list"></select></label><button class="primary" onclick="v3Open(v3Val('v3list')).catch(e=>v3Status(e.message))">Abrir encuesta</button><label>Nuevo folio asignado<input id="v3folio" type="number" min="1" step="1"></label><button class="secondary" onclick="v3New()">Crear encuesta</button></div></div></div><div id="v3status" role="status" style="position:fixed;bottom:0;left:0;right:0;z-index:21000;background:#003b70;color:white;padding:8px 20px;font-size:13px">V3 · Inicie sesión</div>
+<!-- V3: acceso independiente del cuestionario. El informante nunca captura un folio. -->
+<style>
+#v3gate .modal {width:min(520px,94vw);max-height:90vh;overflow:auto}
+#v3gate .v3-stack {display:grid;gap:14px;margin:16px 0}
+#v3gate .v3-stack label {display:grid;gap:6px}
+#v3gate .v3-stack input,#v3gate .v3-stack select {width:100%;box-sizing:border-box}
+#v3gate .v3-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#v3gate .v3-actions button {flex:1 1 140px}
+#v3message {margin-top:16px;white-space:pre-wrap;overflow-wrap:anywhere;color:#003b70}
+#v3message.v3-error {color:#a12632}
+#v3status {overflow-wrap:anywhere}
+</style>
+<div id="v3gate" class="modal-backdrop" style="z-index:20000">
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="v3title">
+  <h3 id="v3title" style="color:var(--azul)">Encuesta de consumo y usos de energía</h3>
+  <p class="privacy-note" id="v3intro">Inicie sesión para guardar y continuar su encuesta desde cualquier dispositivo.</p>
+  <form id="v3login">
+   <div class="v3-stack">
+    <label>Correo electrónico<input id="v3email" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="v3password" type="password" autocomplete="current-password" required></label>
+   </div>
+   <div class="v3-actions">
+    <button type="submit" class="primary">Iniciar sesión</button>
+    <button type="button" class="secondary" onclick="v3Auth('registro')">Crear cuenta</button>
+   </div>
+   <p><button type="button" class="secondary" onclick="v3Auth('recuperar')">Olvidé mi contraseña</button></p>
+  </form>
+  <form id="v3recovery" class="hidden">
+   <div class="v3-stack"><label>Nueva contraseña<input id="v3newpassword" type="password" minlength="12" autocomplete="new-password" required></label></div>
+   <button type="submit" class="primary">Guardar nueva contraseña</button>
+  </form>
+  <section id="v3panel" class="hidden">
+   <p id="v3account"></p>
+   <div class="v3-stack">
+    <button type="button" class="primary" id="v3newbtn" onclick="v3New()">Nueva encuesta</button>
+    <label>Continuar encuesta guardada<select id="v3list"></select></label>
+    <button type="button" class="secondary" id="v3openbtn" onclick="v3Open(v3Val('v3list'))">Abrir encuesta</button>
+   </div>
+   <button type="button" class="secondary" onclick="v3Logout()">Cerrar sesión</button>
+  </section>
+  <p id="v3message" role="status" aria-live="polite"></p>
+ </div>
+</div>
+<div id="v3status" role="status" aria-live="polite" style="position:fixed;bottom:0;left:0;right:0;z-index:19000;background:#003b70;color:white;padding:8px 20px;font-size:13px">Inicie sesión</div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('No se pudo cargar la librería XLSX.')"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
 <script>
@@ -24275,6 +24318,7 @@ function prepararOpcionesBorradores(){
 }
 
 function folioEncuestaActual(){
+  if(v3Folio!==null) return String(v3Folio);
   const id = localStorage.getItem("encuesta_id");
   if(id) return String(id).replace(/[^a-zA-Z0-9_-]/g,"_");
   const localId = localStorage.getItem("encuesta_cys_usuario_local");
@@ -24339,7 +24383,7 @@ async function finalizarEncuestaPublica(){
       fecha,
       encuestaId,
       sincronizadaSupabase:!!supabaseClient,
-      versionFormato:"CYS_V1"
+      versionFormato:"CYS_V3"
     }));
 
     document.querySelector(".prac-actions")?.classList.add("hidden");
@@ -24349,7 +24393,7 @@ async function finalizarEncuestaPublica(){
     if(meta){
       meta.textContent =
         `Fecha de finalización: ${new Date(fecha).toLocaleString("es-MX")}` +
-        (encuestaId ? ` · Folio: ${encuestaId}` : "");
+        (v3Folio!==null ? ` · Folio: ${v3Folio}` : "");
     }
 
     bloquearEncuestaFinalizada();
@@ -24384,7 +24428,7 @@ function restaurarFinalizacionPublica(){
   if(meta && d.fecha){
     meta.textContent =
       `Fecha de finalización: ${new Date(d.fecha).toLocaleString("es-MX")}` +
-      (d.encuestaId ? ` · Folio: ${d.encuestaId}` : "");
+      (v3Folio!==null ? ` · Folio: ${v3Folio}` : "");
   }
 
   bloquearEncuestaFinalizada();
@@ -24875,14 +24919,25 @@ function finalizarEncuestaPiloto(){
  las tablas analíticas reciben una proyección explícita de los datos.
  No se utiliza autenticación anónima ni almacenamiento local de respuestas.
  ===================================================== */
-let v3User=null, v3Id=null, v3Queue=Promise.resolve(), v3Ready=false;
+let v3User=null, v3Id=null, v3Folio=null, v3Queue=Promise.resolve(), v3Ready=false, v3Busy=false, v3Recovery=false;
 const v3Text=x=>x===undefined||x===null||x===''?null:String(x);
 const v3Num=x=>x===undefined||x===null||x===''||!Number.isFinite(Number(x))?null:Number(x);
 const v3Bool=x=>x==='si'?true:x==='no'?false:null;
 const v3Val=id=>document.getElementById(id)?.value;
 const v3UUID=()=>crypto.randomUUID();
 const v3Check=({data,error})=>{if(error)throw new Error(error.message);return data;};
-function v3Status(s){document.getElementById('v3status').textContent=s;}
+// Estado visible tanto en el acceso como durante la captura.
+function v3Status(s,error=false){
+ document.getElementById('v3status').textContent=s;
+ const msg=document.getElementById('v3message');
+ msg.textContent=s;msg.classList.toggle('v3-error',error);
+}
+function v3Prefix(){return v3Folio===null?'':'Folio '+v3Folio+' · ';}
+function v3SetBusy(b){
+ v3Busy=b;
+ document.querySelectorAll('#v3gate button').forEach(x=>x.disabled=b);
+ if(!b)document.getElementById('v3openbtn').disabled=!v3Val('v3list');
+}
 // Captura controles identificables y arreglos originales, sin contraseñas.
 function v3Snapshot(){
  const fields={};document.querySelectorAll('.survey-view input,.survey-view select,.survey-view textarea').forEach(e=>{if(e.type==='password'||e.type==='file')return;const k=e.id|| (e.name?e.name+'::'+e.value:null);if(k)fields[k]={value:e.value,checked:e.checked};});
@@ -24893,20 +24948,20 @@ function v3Snapshot(){
 function v3Rows(s){
  const d=s.datos, f=id=>s.fields[id]?.value??v3Val(id), n=v3Num,t=v3Text;
  const r={establecimientos:[{nombre_establecimiento:t(d.nombreEstablecimiento),actividad_economica:t(d.giroNombre),actividad_otra:t(d.otroGiro),entidad_federativa:t(d.estado),municipio_alcaldia:t(d.municipio),codigo_postal:t(d.cp),personal_ocupado:n(d.empleadosTotal),horas_dia:n(d.horasOperacion),presenta_variaciones:v3Bool(d.variaEmpleados),variaciones_operacion:d.turnos||[],indicadores_actividad:Object.entries(d).filter(([k,v])=>/comensales|habitaciones|huespedes|camas|pacientes|alumnos|ocupacionCamas/i.test(k)&&v!=='').map(([indicador,valor])=>({indicador,valor:n(valor)})),cargo_informante:t(f('cargoContacto'))}],caracteristicas_fisicas:[{tipo_inmueble:t(f('tipoEdificacion')==='otro'?f('tipoEdificacionOtro'):f('tipoEdificacion')),anio_construccion:n(d.anioConstruccion),numero_niveles:n(f('numeroNiveles')),superficie_total_m2:n(f('superficieTotal')),superficie_util_m2:n(f('v3superficieUtil')),superficie_acondicionada_m2:n(f('superficieClimatizada')),aislamiento_termico:t(valorRadio('aislamiento')),tipo_acristalamiento:t(f('tipoVentanas')),tiene_generacion_propia:v3Bool(valorRadio('generacionPropia')),tiene_respaldo:v3Bool(valorRadio('plantaEmergencia'))}],areas:[],energeticos:[],consumos:[],generacion_propia:[],equipos:[],horarios_operacion:[],practicas_eficiencia:[]};
- const em=new Map();for(const e of s.energeticos){const id=v3UUID();em.set(e.codigo,id);r.energeticos.push({id,tipo_energetico:t(e.codigo),nombre_energetico:t(e.nombre)||t(e.codigo)});}
+ const em=new Map();for(const e of s.energeticos){const id=v3UUID();em.set(e.codigo,id);r.energeticos.push({id,tipo_energetico:e.codigo.startsWith('otro')?'otro':(['glp_tanque','glp_cilindro'].includes(e.codigo)?'gas_lp':t(e.codigo)),nombre_energetico:t(e.nombre)||t(e.codigo)});}
  for(const a of s.areas)r.areas.push({nombre_area:t(a.nombre)||t(a.tipo),tipo_area:t(a.tipo),superficie_m2:n(a.superficieM2)});
  for(const a of s.facturas){if(!em.has(a.codigo))throw Error('Factura sin energético declarado: '+a.codigo);r.consumos.push({energetico_id:em.get(a.codigo),identificador_suministro:t(a.servicio_electrico),periodo_inicio:t(a.fecha_inicio),periodo_fin:t(a.fecha_fin),cantidad_consumo:n(a.consumo),unidad_consumo:t(a.unidad),importe_total:n(a.costo),tarifa:t(a.tarifa),demanda_contratada_kw:n(a.potencia_contratada),demanda_maxima_kw:n(a.demanda),factor_potencia_pct:n(a.factor_potencia)});}
- for(const a of s.generacion)r.generacion_propia.push({finalidad:'generacion',tecnologia:t(a.tecnologia),tecnologia_otra:t(a.tecnologia_otro),capacidad_total_instalada:n(a.capacidad),unidad_capacidad:t(a.unidad),generacion_kwh:n(a.generacion_kwh),autoconsumo_kwh:n(a.autoconsumo_kwh),energia_entregada_red_kwh:n(a.energia_entregada_red_kwh),periodo_inicio:t(a.periodo_inicio),periodo_fin:t(a.periodo_fin)});
- for(const a of s.plantas)r.generacion_propia.push({finalidad:'respaldo',tecnologia:'planta_emergencia',energetico_id:em.get(a.energetico)||null,capacidad_total_instalada:n(a.capacidad),unidad_capacidad:t(a.unidad),horas_operacion:n(a.horas_anuales),periodo_horas_operacion:'anual'});
- for(const [uso,items] of Object.entries(s.usos.usos)){for(const a of items){const id=v3UUID();r.equipos.push({id,uso_final:uso,tipo_equipo:t(a.tipo||a.tecnologia)||uso,tipo_equipo_otro:t(a.tipoOtro),tecnologia:t(a.tecnologia),aplicacion:t(a.aplicacion),energetico_id:em.get(a.energetico)||null,cantidad:n(a.cantidad),potencia_individual:n(a.potencia),unidad_potencia:t(a.unidadPotencia),atributos_tecnicos:a});if(a.horasDia!==undefined||a.diasSemana!==undefined)r.horarios_operacion.push({equipo_id:id,horas_efectivas_dia:n(a.horasDia),dias_semana:n(a.diasSemana),semanas_anio:n(a.semanasAnio)});}}
- for(const [categoria,items] of [['practica',s.practicas.practicas],['gestion',s.practicas.gestion],['barrera',s.practicas.barreras]])for(const codigo of items||[])r.practicas_eficiencia.push({categoria,codigo_practica:codigo,nombre_practica:codigo,estado:'declarada',barrera_principal:categoria==='barrera'&&codigo===s.practicas.barreraPrincipal,atributos_especificos:s.practicas.alcances?.[codigo]||{}});
+ for(const a of s.generacion)r.generacion_propia.push({finalidad:'generacion_propia',tecnologia:['generador_gas','generador_diesel'].includes(a.tecnologia)?'motor_combustion':t(a.tecnologia),tecnologia_otra:t(a.tecnologia_otro),capacidad_total_instalada:n(a.capacidad),unidad_capacidad:t(a.unidad),generacion_kwh:n(a.generacion_kwh),autoconsumo_kwh:n(a.autoconsumo_kwh),energia_entregada_red_kwh:n(a.energia_entregada_red_kwh),periodo_inicio:t(a.periodo_inicio),periodo_fin:t(a.periodo_fin)});
+ for(const a of s.plantas)r.generacion_propia.push({finalidad:'respaldo',tecnologia:'motor_combustion',energetico_id:em.get(a.energetico)||null,capacidad_total_instalada:n(a.capacidad),unidad_capacidad:t(a.unidad),horas_operacion:n(a.horas_anuales),periodo_horas_operacion:'anual'});
+ for(const [uso,items] of Object.entries(s.usos.usos)){for(const a of items){const id=v3UUID();r.equipos.push({id,uso_final:({iluminacion:'A',aireAcondicionado:'B',ventilacion:'B',calefaccion:'B',refrigeracion:'C',oficina:'D',electromecanicos:'E',sistemasTermicos:'F',coccion:'G',especializados:'H'})[uso],tipo_equipo:t(a.tipo||a.tecnologia)||uso,tipo_equipo_otro:t(a.tipoOtro),tecnologia:t(a.tecnologia),aplicacion:t(a.aplicacion),energetico_id:em.get(a.energetico)||null,cantidad:n(a.cantidad),potencia_individual:n(a.potencia),unidad_potencia:t(a.unidadPotencia)?.toLowerCase()??null,atributos_tecnicos:a});if(a.horasDia!==undefined||a.diasSemana!==undefined)r.horarios_operacion.push({equipo_id:id,horas_efectivas_dia:n(a.horasDia),dias_semana:n(a.diasSemana),semanas_anio:n(a.semanasAnio)});}}
+ for(const [categoria,items] of [['practica_operativa',s.practicas.practicas],['gestion_energetica',s.practicas.gestion],['barrera',s.practicas.barreras]])for(const codigo of items||[])r.practicas_eficiencia.push({categoria,codigo_practica:codigo,nombre_practica:codigo,estado:categoria==='barrera'?'identificada':null,barrera_principal:categoria==='barrera'&&codigo===s.practicas.barreraPrincipal,atributos_especificos:s.practicas.alcances?.[codigo]||{}});
  return r;
 }
 // Una sola cola evita escrituras simultáneas en la misma pestaña. El RPC
 // ejecuta el guardado en una transacción; cualquier error revierte todo.
 function v3Save(final=false){
- const job=async()=>{if(!v3Ready||!v3Id||encuestaEstaFinalizada())throw Error('Seleccione una encuesta e inicie sesión.');v3Status('Guardando en Supabase…');const s=v3Snapshot();const rows=v3Rows(s);v3Check(await supabaseClient.rpc('guardar_cuestionario_v3',{p_id:v3Id,p_borrador:s,p_filas:rows,p_modulo:Math.max(1,['datos','energia','facturacion','usos','practicas'].indexOf(s.vista)+1),p_enviar:final}));v3Status(final?'Encuesta enviada':'Guardado en Supabase · '+new Date().toLocaleTimeString('es-MX'));return v3Id;};
- const p=v3Queue.catch(()=>{}).then(job);v3Queue=p;p.catch(e=>v3Status('No guardado: '+e.message));return p;
+ const job=async()=>{if(!v3Ready||!v3Id||encuestaEstaFinalizada())throw Error('Seleccione una encuesta e inicie sesión.');v3Status(v3Prefix()+'Guardando…');const s=JSON.parse(JSON.stringify(v3Snapshot()));const rows=v3Rows(s);v3Check(await supabaseClient.rpc('guardar_cuestionario_v3',{p_id:v3Id,p_borrador:s,p_filas:rows,p_modulo:Math.max(1,['datos','energia','facturacion','usos','practicas'].indexOf(s.vista)+1),p_enviar:final}));v3Status(v3Prefix()+(final?'Encuesta enviada':'Guardado · '+new Date().toLocaleTimeString('es-MX')));return v3Id;};
+ const p=v3Queue.catch(()=>{}).then(job);v3Queue=p;p.catch(e=>v3Status(v3Prefix()+'No guardado: '+e.message,true));return p;
 }
 // Sustituye las rutinas antiguas: ninguna escritura a tablas de V2.
 obtenerUsuarioAnonimo=async()=>{if(!v3User)throw Error('Inicie sesión');return v3User.id;};
@@ -24924,17 +24979,169 @@ cargarEnergeticosFacturacion=async()=>energeticosEstablecimiento;
 // La recuperación se hace una vez, antes de mostrar el formulario. Navegar
 // entre módulos no vuelve a descargar datos ni pisa cambios sin guardar.
 function v3Restore(s){if(!s)return;localStorage.setItem(STORAGE_KEY,JSON.stringify(s.datos));cargarLocal();areasEstablecimiento=s.areas||[];energeticosEstablecimiento=s.energeticos||[];sistemasGeneracion=s.generacion||[];plantasEmergencia=s.plantas||[];facturasEnergia=s.facturas||[];renderizarAreas();renderizarEnergeticos();renderizarGeneracion();renderizarPlantas();renderizarModulosFacturacion(energeticosEstablecimiento);renderizarFacturasEnergia();aplicarDatosUsosFinales(s.usos);aplicarDatosPracticas(s.practicas);for(const [k,a] of Object.entries(s.fields||{})){const e=document.getElementById(k)||[...document.querySelectorAll('input[name]')].find(x=>x.name+'::'+x.value===k);if(e){e.value=a.value;e.checked=a.checked;}}mostrarVista(s.vista||'datos');}
-async function v3List(){const rows=v3Check(await supabaseClient.from('encuestas').select('id,folio,estatus').order('folio'));const sel=document.getElementById('v3list');sel.replaceChildren(new Option('Seleccione una encuesta',''));for(const r of rows)sel.add(new Option('Folio '+r.folio+' · '+r.estatus,r.id));}
-async function v3Open(id){const r=v3Check(await supabaseClient.from('encuestas').select('id,estatus,borrador_v3').eq('id',id).single());v3Id=r.id;localStorage.setItem('encuesta_id',r.id);v3Ready=true;v3Restore(r.borrador_v3);if(r.estatus==='enviada'){localStorage.setItem(STORAGE_FINAL_PUBLICA,JSON.stringify({finalizada:true,encuestaId:id}));bloquearEncuestaFinalizada();}document.getElementById('v3gate').classList.add('hidden');document.getElementById('vistaInicio').classList.add('hidden');document.getElementById('vistaEncuesta').classList.remove('hidden');v3Status('Encuesta abierta');}
-async function v3Auth(mode){try{const email=v3Val('v3email'),password=v3Val('v3password');if(mode==='registro'){v3Check(await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}));v3Status('Revise su correo para confirmar el registro.');return;}if(mode==='recuperar'){v3Check(await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}));v3Status('Revise su correo.');return;}const data=v3Check(await supabaseClient.auth.signInWithPassword({email,password}));v3User=data.user;document.getElementById('v3password').value='';await v3List();document.getElementById('v3panel').classList.remove('hidden');v3Status('Sesión iniciada');}catch(e){v3Status(e.message);}}
-async function v3New(){try{if(!v3User)throw Error('Inicie sesión');const folio=v3Val('v3folio');if(!/^\d+$/.test(folio)||Number(folio)<1)throw Error('Ingrese un folio entero positivo.');const r=v3Check(await supabaseClient.from('encuestas').insert({folio,usuario_id:v3User.id}).select('id').single());await v3Open(r.id);}catch(e){v3Status(e.message);}}
+// -----------------------------------------------------
+// V3 — CUENTAS, FOLIOS Y ENCUESTAS GUARDADAS
+// El usuario autenticado solamente consulta sus registros.
+// Las políticas RLS de Supabase siguen siendo la autoridad.
+// -----------------------------------------------------
+async function v3List(preselect=''){
+ const rows=v3Check(await supabaseClient.from('encuestas').select('id,folio,estatus').eq('usuario_id',v3User.id).order('folio',{ascending:false}));
+ const sel=document.getElementById('v3list');
+ sel.replaceChildren(new Option(rows.length?'Seleccione una encuesta':'No hay encuestas guardadas',''));
+ for(const r of rows)sel.add(new Option('Folio '+r.folio+' · '+(r.estatus==='enviada'?'Enviada':'En captura'),r.id));
+ if(preselect)sel.value=preselect;
+ document.getElementById('v3openbtn').disabled=!sel.value;
+}
+document.getElementById('v3list').addEventListener('change',()=>{document.getElementById('v3openbtn').disabled=v3Busy||!v3Val('v3list');});
 
-// La administración de V2 no está autorizada en V3. No se expone una clave privilegiada.
+async function v3Panel(user){
+ v3User=user;
+ document.getElementById('v3login').classList.add('hidden');
+ document.getElementById('v3recovery').classList.add('hidden');
+ document.getElementById('v3panel').classList.remove('hidden');
+ document.getElementById('v3intro').textContent='Cree una encuesta o continúe una que ya tiene guardada.';
+ document.getElementById('v3account').textContent=user.email||'Sesión iniciada';
+ document.getElementById('v3password').value='';
+ await v3List();
+ v3Status('Elija una opción para comenzar.');
+}
+
+async function v3OpenInternal(id){
+ if(!v3User||!id)throw Error('Seleccione una encuesta guardada.');
+ const r=v3Check(await supabaseClient.from('encuestas').select('id,folio,estatus,borrador_v3,fecha_envio').eq('id',id).eq('usuario_id',v3User.id).single());
+ v3Id=r.id;v3Folio=r.folio;
+ localStorage.setItem('encuesta_id',r.id);
+ v3Restore(r.borrador_v3);
+ if(!r.borrador_v3)mostrarVista('datos');
+ if(r.estatus==='enviada'){
+  localStorage.setItem(STORAGE_FINAL_PUBLICA,JSON.stringify({finalizada:true,encuestaId:id,fecha:r.fecha_envio,folio:r.folio}));
+  mostrarVista('practicas');
+  restaurarFinalizacionPublica();
+ }else{
+  localStorage.removeItem(STORAGE_FINAL_PUBLICA);
+ }
+ v3Ready=true;
+ document.getElementById('v3gate').classList.add('hidden');
+ document.getElementById('vistaInicio').classList.add('hidden');
+ document.getElementById('vistaEncuesta').classList.remove('hidden');
+ v3Status(v3Prefix()+(r.estatus==='enviada'?'Encuesta enviada':'Encuesta abierta'));
+}
+async function v3Open(id){
+ if(v3Busy)return;
+ v3SetBusy(true);
+ try{await v3OpenInternal(id);}catch(e){v3Status('No se pudo abrir la encuesta: '+e.message,true);}
+ finally{v3SetBusy(false);}
+}
+
+async function v3Auth(mode){
+ if(v3Busy)return;
+ v3SetBusy(true);
+ try{
+  if(!supabaseClient)throw Error('No se pudo conectar a Supabase. Recargue la página.');
+  const email=v3Val('v3email').trim(),password=v3Val('v3password');
+  if(!document.getElementById('v3email').reportValidity())return;
+  const returnUrl=location.origin+location.pathname;
+  if(mode==='recuperar'){
+   v3Check(await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:returnUrl}));
+   v3Status('Revise su correo para restablecer su contraseña.');return;
+  }
+  if(!password)throw Error('Ingrese su contraseña.');
+  if(mode==='registro'){
+   if(password.length<12)throw Error('Utilice una contraseña de al menos 12 caracteres.');
+   const data=v3Check(await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:returnUrl}}));
+   if(data.session){await v3Panel(data.user);return;}
+   document.getElementById('v3password').value='';
+   v3Status('Revise su correo para confirmar el registro. Después podrá iniciar sesión.');return;
+  }
+  const data=v3Check(await supabaseClient.auth.signInWithPassword({email,password}));
+  await v3Panel(data.user);
+ }catch(e){v3Status('No fue posible continuar: '+e.message,true);}
+ finally{v3SetBusy(false);}
+}
+document.getElementById('v3login').addEventListener('submit',e=>{e.preventDefault();v3Auth('login');});
+
+// El folio es una columna GENERADA POR LA BASE DE DATOS.
+// INSERT no incluye folio ni ID: Supabase asigna ambos y devuelve el registro.
+async function v3New(){
+ if(v3Busy)return;
+ v3SetBusy(true);
+ let created=null;
+ try{
+  if(!v3User)throw Error('Inicie sesión.');
+  v3Status('Creando encuesta…');
+  created=v3Check(await supabaseClient.from('encuestas').insert({usuario_id:v3User.id}).select('id,folio').single());
+  await v3OpenInternal(created.id);
+ }catch(e){
+  if(created){
+   try{await v3List(created.id);}catch(listError){console.warn(listError);}
+   v3Status('Se creó el folio '+created.folio+', pero no se pudo abrir. Selecciónelo en la lista para continuar: '+e.message,true);
+  }else{v3Status('No fue posible crear la encuesta: '+e.message,true);}
+ }finally{v3SetBusy(false);}
+}
+
+// Volver a las encuestas: guardar antes de recargar elimina cualquier
+// estado en memoria del folio anterior y evita mezclar respuestas.
+async function v3Back(){
+ try{
+  if(v3Ready&&!encuestaEstaFinalizada())await v3Save();
+  location.reload();
+ }catch(e){alert('No se pudo guardar. Permanezca en la encuesta y vuelva a intentarlo: '+e.message);}
+}
+async function v3Logout(){
+ if(v3Busy)return;
+ try{
+  if(v3Ready&&!encuestaEstaFinalizada()){
+   if(!confirm('¿Guardar el avance y cerrar sesión?'))return;
+   await v3Save();
+  }
+  v3Check(await supabaseClient.auth.signOut());
+  location.reload();
+ }catch(e){v3Status('No se pudo cerrar sesión: '+e.message,true);alert(e.message);}
+}
 document.getElementById('btnAdminHeader')?.classList.add('hidden');
-// El usuario puede regresar al panel cerrando sesión; se exige guardar primero.
-const salirV3=document.createElement('button');salirV3.type='button';salirV3.textContent='Cerrar sesión';document.querySelector('.header-actions')?.append(salirV3);salirV3.onclick=async()=>{if(!confirm('¿Cerrar sesión? Los cambios no guardados se perderán.'))return;await supabaseClient.auth.signOut();location.reload();};
-// Recuperación de contraseña mediante enlace de Supabase.
-supabaseClient?.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){setTimeout(async()=>{const password=prompt('Nueva contraseña (mínimo 12 caracteres)');if(password&&password.length>=12){try{v3Check(await supabaseClient.auth.updateUser({password}));v3Status('Contraseña actualizada. Inicie sesión.');}catch(e){v3Status(e.message);}}},0);}});
+const salirV3=document.createElement('button');salirV3.type='button';salirV3.textContent='Cerrar sesión';salirV3.onclick=v3Logout;
+const volverV3=document.createElement('button');volverV3.type='button';volverV3.textContent='Mis encuestas';volverV3.onclick=v3Back;
+document.querySelector('.header-actions')?.append(volverV3,salirV3);
+document.getElementById('btnVolverInicio').addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();v3Back();},true);
+iniciarNuevaEncuesta=v3Back;
+
+// Recuperación de contraseña: el enlace de Supabase abre un formulario
+// específico. No se usa prompt ni se guarda la contraseña en el borrador.
+function v3ShowRecovery(){
+ v3Recovery=true;
+ document.getElementById('v3login').classList.add('hidden');
+ document.getElementById('v3panel').classList.add('hidden');
+ document.getElementById('v3recovery').classList.remove('hidden');
+ document.getElementById('v3intro').textContent='Escriba su nueva contraseña.';
+ v3Status('Restablecimiento de contraseña');
+}
+document.getElementById('v3recovery').addEventListener('submit',async e=>{
+ e.preventDefault();if(v3Busy)return;v3SetBusy(true);
+ try{
+  v3Check(await supabaseClient.auth.updateUser({password:v3Val('v3newpassword')}));
+  document.getElementById('v3newpassword').value='';
+  v3Check(await supabaseClient.auth.signOut());v3Recovery=false;
+  document.getElementById('v3recovery').classList.add('hidden');
+  document.getElementById('v3login').classList.remove('hidden');
+  document.getElementById('v3intro').textContent='Inicie sesión con su nueva contraseña.';
+  v3Status('Contraseña actualizada.');
+ }catch(error){v3Status('No se pudo actualizar: '+error.message,true);}
+ finally{v3SetBusy(false);}
+});
+if(supabaseClient){
+ supabaseClient.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')v3ShowRecovery();});
+ // Si la sesión ya está activa (incluye confirmación de correo), abrir
+ // directamente el panel de encuestas sin solicitar otra contraseña.
+ v3SetBusy(true);
+ setTimeout(async()=>{
+  try{
+   const data=v3Check(await supabaseClient.auth.getSession());
+   if(data.session&&!v3Recovery)await v3Panel(data.session.user);
+   else if(!v3Recovery)v3Status('Inicie sesión o cree una cuenta.');
+  }catch(e){v3Status('No se pudo recuperar la sesión: '+e.message,true);}
+  finally{v3SetBusy(false);}
+ },0);
+}else{v3Status('No se pudo conectar al servicio. Recargue la página.',true);}
 
   // Carga las listas de años.
   cargarAnios();
@@ -24977,7 +25184,7 @@ supabaseClient?.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')
   restaurarFinalizacionPublica();
   actualizarBotonInicio();
   // No mostrar controles adicionales de borradores en el enlace público.
-  procesarAutoinicioNuevaEncuesta();
+  // V3: el panel de cuenta controla la apertura de encuestas.
   } else {
     // La precarga completa y escritura de formularios están pendientes.
     // La consulta por token se ejecuta al final del documento.
